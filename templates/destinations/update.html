@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+
+{% block title %}Update {{ destination.place_name }} - Tourist Destinations{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="form-header">
+        <div class="breadcrumb">
+            <a href="{% url 'destination_list' %}"><i class="fas fa-home"></i> Home</a>
+            <span>/</span>
+            <a href="{{ destination.get_absolute_url }}">{{ destination.place_name }}</a>
+            <span>/</span>
+            <span>Edit</span>
+        </div>
+        <h1><i class="fas fa-edit"></i> Update {{ destination.place_name }}</h1>
+        <p>Make changes to this destination</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="destination-form">
+        {% csrf_token %}
+        
+        <div class="form-grid">
+            <div class="form-section">
+                <h3><i class="fas fa-info"></i> Basic Information</h3>
+                
+                <div class="form-group">
+                    <label for="place_name">Place Name *</label>
+                    <input type="text" id="place_name" name="place_name" required
+                           value="{{ destination.place_name }}"
+                           placeholder="Enter the destination name">
+                </div>
+
+                <div class="form-group">
+                    <label for="weather">Weather Type *</label>
+                    <select id="weather" name="weather" required>
+                        <option value="">Select weather type</option>
+                        {% for value, label in weather_choices %}
+                            <option value="{{ value }}" 
+                                    {% if destination.weather == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="state">State *</label>
+                        <input type="text" id="state" name="state" required
+                               value="{{ destination.state }}"
+                               placeholder="Enter state name">
+                    </div>
+                    <div class="form-group">
+                        <label for="district">District *</label>
+                        <input type="text" id="district" name="district" required
+                               value="{{ destination.district }}"
+                               placeholder="Enter district name">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="google_map_link">Google Maps Link *</label>
+                    <input type="url" id="google_map_link" name="google_map_link" required
+                           value="{{ destination.google_map_link }}"
+                           placeholder="https://maps.google.com/...">
+                    <small class="form-help">
+                        <i class="fas fa-info-circle"></i>
+                        Get the link by sharing a location from Google Maps
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Description *</label>
+                    <textarea id="description" name="description" required rows="6"
+                              placeholder="Describe what makes this destination special...">{{ destination.description }}</textarea>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3><i class="fas fa-images"></i> Images</h3>
+                
+                <!-- Existing Images -->
+                {% if destination.images.all %}
+                    <div class="existing-images">
+                        <h4>Current Images</h4>
+                        <div class="existing-images-grid">
+                            {% for image in destination.images.all %}
+                                <div class="existing-image-item" id="image-{{ image.id }}">
+                                    <img src="{{ image.image.url }}" alt="{{ destination.place_name }}">
+                                    <div class="image-overlay">
+                                        <button type="button" class="btn btn-danger btn-sm delete-existing-image"
+                                                data-image-id="{{ image.id }}"
+                                                data-image-name="{{ image.image.name }}">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Add New Images -->
+                <div class="form-group">
+                    <label for="images">Add New Images</label>
+                    <div class="file-upload-area" id="fileUploadArea">
+                        <div class="upload-placeholder">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <p>Click to select images or drag and drop</p>
+                            <small>You can select multiple images (JPG, PNG, WebP)</small>
+                        </div>
+                        <input type="file" id="images" name="images" multiple 
+                               accept="image/*" style="display: none;">
+                    </div>
+                    <div id="imagePreviewContainer" class="image-preview-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ destination.get_absolute_url }}" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Cancel
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Update Destination
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // File upload functionality (same as create.html)
+    const fileInput = document.getElementById('images');
+    const uploadArea = document.getElementById('fileUploadArea');
+    const previewContainer = document.getElementById('imagePreviewContainer');
+    let selectedFiles = [];
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleFileSelect);
+
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('drag-over');
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('drag-over');
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('drag-over');
+        handleFileSelect({ target: { files: e.dataTransfer.files } });
+    });
+
+    function handleFileSelect(e) {
+        const files = Array.from(e.target.files);
+        selectedFiles = [...selectedFiles, ...files];
+        updateFileInput();
+        showImagePreviews();
+    }
+
+    function updateFileInput() {
+        const dt = new DataTransfer();
+        selectedFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+    }
+
+    function showImagePreviews() {
+        previewContainer.innerHTML = '';
+        
+        selectedFiles.forEach((file, index) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const previewItem = document.createElement('div');
+                previewItem.className = 'image-preview-item';
+                previewItem.innerHTML = `
+                    <img src="${e.target.result}" alt="Preview">
+                    <div class="preview-overlay">
+                        <button type="button" class="remove-image" data-index="${index}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="image-name">${file.name}</div>
+                `;
+                previewContainer.appendChild(previewItem);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        setTimeout(() => {
+            document.querySelectorAll('.remove-image').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const index = parseInt(e.currentTarget.dataset.index);
+                    selectedFiles.splice(index, 1);
+                    updateFileInput();
+                    showImagePreviews();
+                });
+            });
+        }, 100);
+    }
+
+    // Delete existing images functionality
+    document.querySelectorAll('.delete-existing-image').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const imageId = this.dataset.imageId;
+            const imageName = this.dataset.imageName;
+            
+            if (confirm(`Are you sure you want to delete this image?`)) {
+                try {
+                    const response = await fetch(`/api/images/${imageId}/delete/`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                            'Content-Type': 'application/json',
+                        },
+                    });
+                    
+                    if (response.ok) {
+                        document.getElementById(`image-${imageId}`).remove();
+                        
+                        // Show success message
+                        const alert = document.createElement('div');
+                        alert.className = 'alert alert-success';
+                        alert.innerHTML = `
+                            <i class="fas fa-check-circle"></i>
+                            Image deleted successfully
+                            <button class="close-btn" onclick="this.parentElement.remove()">×</button>
+                        `;
+                        document.querySelector('.main-content').insertBefore(alert, document.querySelector('.form-container'));
+                        
+                        setTimeout(() => alert.remove(), 3000);
+                    } else {
+                        throw new Error('Failed to delete image');
+                    }
+                } catch (error) {
+                    alert('Failed to delete image. Please try again.');
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

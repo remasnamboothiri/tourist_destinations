@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+
+{% block title %}Add New Destination - Tourist Destinations{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="form-header">
+        <div class="breadcrumb">
+            <a href="{% url 'destination_list' %}"><i class="fas fa-home"></i> Home</a>
+            <span>/</span>
+            <span>Add Destination</span>
+        </div>
+        <h1><i class="fas fa-plus"></i> Add New Tourist Destination</h1>
+        <p>Share an amazing place with other travelers</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="destination-form">
+        {% csrf_token %}
+        
+        <div class="form-grid">
+            <div class="form-section">
+                <h3><i class="fas fa-info"></i> Basic Information</h3>
+                
+                <div class="form-group">
+                    <label for="place_name">Place Name *</label>
+                    <input type="text" id="place_name" name="place_name" required
+                           placeholder="Enter the destination name">
+                </div>
+
+                <div class="form-group">
+                    <label for="weather">Weather Type *</label>
+                    <select id="weather" name="weather" required>
+                        <option value="">Select weather type</option>
+                        {% for value, label in weather_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="state">State *</label>
+                        <input type="text" id="state" name="state" required
+                               placeholder="Enter state name">
+                    </div>
+                    <div class="form-group">
+                        <label for="district">District *</label>
+                        <input type="text" id="district" name="district" required
+                               placeholder="Enter district name">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="google_map_link">Google Maps Link *</label>
+                    <input type="url" id="google_map_link" name="google_map_link" required
+                           placeholder="https://maps.google.com/...">
+                    <small class="form-help">
+                        <i class="fas fa-info-circle"></i>
+                        Get the link by sharing a location from Google Maps
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Description *</label>
+                    <textarea id="description" name="description" required rows="6"
+                              placeholder="Describe what makes this destination special..."></textarea>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3><i class="fas fa-images"></i> Images</h3>
+                
+                <div class="form-group">
+                    <label for="images">Upload Images</label>
+                    <div class="file-upload-area" id="fileUploadArea">
+                        <div class="upload-placeholder">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <p>Click to select images or drag and drop</p>
+                            <small>You can select multiple images (JPG, PNG, WebP)</small>
+                        </div>
+                        <input type="file" id="images" name="images" multiple 
+                               accept="image/*" style="display: none;">
+                    </div>
+                    <div id="imagePreviewContainer" class="image-preview-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{% url 'destination_list' %}" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Cancel
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Create Destination
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('images');
+    const uploadArea = document.getElementById('fileUploadArea');
+    const previewContainer = document.getElementById('imagePreviewContainer');
+    let selectedFiles = [];
+
+    // File upload area click handler
+    uploadArea.addEventListener('click', () => fileInput.click());
+
+    // File input change handler
+    fileInput.addEventListener('change', handleFileSelect);
+
+    // Drag and drop handlers
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('drag-over');
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('drag-over');
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('drag-over');
+        handleFileSelect({ target: { files: e.dataTransfer.files } });
+    });
+
+    function handleFileSelect(e) {
+        const files = Array.from(e.target.files);
+        selectedFiles = [...selectedFiles, ...files];
+        updateFileInput();
+        showImagePreviews();
+    }
+
+    function updateFileInput() {
+        const dt = new DataTransfer();
+        selectedFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+    }
+
+    function showImagePreviews() {
+        previewContainer.innerHTML = '';
+        
+        selectedFiles.forEach((file, index) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const previewItem = document.createElement('div');
+                previewItem.className = 'image-preview-item';
+                previewItem.innerHTML = `
+                    <img src="${e.target.result}" alt="Preview">
+                    <div class="preview-overlay">
+                        <button type="button" class="remove-image" data-index="${index}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="image-name">${file.name}</div>
+                `;
+                previewContainer.appendChild(previewItem);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Add event listeners for remove buttons
+        setTimeout(() => {
+            document.querySelectorAll('.remove-image').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const index = parseInt(e.currentTarget.dataset.index);
+                    selectedFiles.splice(index, 1);
+                    updateFileInput();
+                    showImagePreviews();
+                });
+            });
+        }, 100);
+    }
+});
+</script>
+{% endblock %}

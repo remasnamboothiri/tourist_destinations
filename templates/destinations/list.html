@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+
+{% block title %}Tourist Destinations - Explore Amazing Places{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content">
+        <h1>Discover Amazing Tourist Destinations</h1>
+        <p>Explore breathtaking places around the world</p>
+        
+        <div class="search-container">
+            <form method="GET" class="search-form">
+                <div class="search-input-group">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" name="search" value="{{ search_query }}" 
+                           placeholder="Search destinations, states, or districts...">
+                    <button type="submit" class="search-btn">Search</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="section-header">
+        <h2>
+            {% if search_query %}
+                Search Results for "{{ search_query }}"
+                <span class="result-count">({{ total_destinations }} found)</span>
+            {% else %}
+                Featured Destinations
+                <span class="result-count">({{ total_destinations }} total)</span>
+            {% endif %}
+        </h2>
+        
+        {% if search_query %}
+            <a href="{% url 'destination_list' %}" class="clear-search">
+                <i class="fas fa-times"></i> Clear Search
+            </a>
+        {% endif %}
+    </div>
+
+    {% if page_obj %}
+        <div class="destinations-grid">
+            {% for destination in page_obj %}
+                <div class="destination-card">
+                    <div class="card-image">
+                        {% if destination.images.first %}
+                            <img src="{{ destination.images.first.image.url }}" 
+                                 alt="{{ destination.place_name }}"
+                                 loading="lazy">
+                        {% else %}
+                            <div class="no-image">
+                                <i class="fas fa-mountain"></i>
+                                <span>No Image</span>
+                            </div>
+                        {% endif %}
+                        <div class="weather-badge weather-{{ destination.weather }}">
+                            <i class="fas fa-cloud-sun"></i>
+                            {{ destination.get_weather_display }}
+                        </div>
+                    </div>
+                    
+                    <div class="card-content">
+                        <h3>{{ destination.place_name }}</h3>
+                        <div class="location">
+                            <i class="fas fa-map-marker-alt"></i>
+                            {{ destination.district }}, {{ destination.state }}
+                        </div>
+                        <p class="description">
+                            {{ destination.description|truncatewords:15 }}
+                        </p>
+                        <div class="card-meta">
+                            <span class="image-count">
+                                <i class="fas fa-images"></i>
+                                {{ destination.images.count }} photo{{ destination.images.count|pluralize }}
+                            </span>
+                            <span class="date">
+                                {{ destination.created_at|date:"M d, Y" }}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-actions">
+                        <a href="{{ destination.get_absolute_url }}" class="btn btn-primary">
+                            <i class="fas fa-eye"></i> View Details
+                        </a>
+                        <div class="action-buttons">
+                            <a href="{% url 'destination_update' destination.pk %}" 
+                               class="btn btn-secondary btn-sm">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <button class="btn btn-danger btn-sm delete-btn" 
+                                    data-destination-name="{{ destination.place_name }}"
+                                    data-delete-url="{% url 'destination_delete' destination.pk %}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+            <div class="pagination">
+                {% if page_obj.has_previous %}
+                    <a href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}" 
+                       class="page-link">&laquo; First</a>
+                    <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}" 
+                       class="page-link">Previous</a>
+                {% endif %}
+
+                <span class="page-info">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}" 
+                       class="page-link">Next</a>
+                    <a href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}" 
+                       class="page-link">Last &raquo;</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="empty-state">
+            <i class="fas fa-search"></i>
+            <h3>No destinations found</h3>
+            <p>
+                {% if search_query %}
+                    No destinations match your search criteria. Try different keywords.
+                {% else %}
+                    No destinations have been added yet. Be the first to add one!
+                {% endif %}
+            </p>
+            <a href="{% url 'destination_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Add First Destination
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Confirm Deletion</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete <strong id="destinationName"></strong>?</p>
+            <p class="warning">This action cannot be undone.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" id="cancelDelete">Cancel</button>
+            <form id="deleteForm" method="post" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Delete confirmation modal
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('deleteModal');
+    const deleteButtons = document.querySelectorAll('.delete-btn');
+    const closeBtn = document.querySelector('.close');
+    const cancelBtn = document.getElementById('cancelDelete');
+    const deleteForm = document.getElementById('deleteForm');
+    const destinationNameSpan = document.getElementById('destinationName');
+
+    deleteButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const destinationName = this.dataset.destinationName;
+            const deleteUrl = this.dataset.deleteUrl;
+            
+            destinationNameSpan.textContent = destinationName;
+            deleteForm.action = deleteUrl;
+            modal.style.display = 'block';
+        });
+    });
+
+    closeBtn.addEventListener('click', () => modal.style.display = 'none');
+    cancelBtn.addEventListener('click', () => modal.style.display = 'none');
+    
+    window.addEventListener('click', function(e) {
+        if (e.target === modal) modal.style.display = 'none';
+    });
+});
+</script>
+{% endblock %}
